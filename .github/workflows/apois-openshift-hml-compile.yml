@@ -27,12 +27,12 @@ jobs:
           node-version: 22
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.0'
       - name: Install locked dependencies
         id: dependencies
         run: bun install --frozen-lockfile
       - name: Test isolated HML transport
-        run: bun test tests/hml-mobile-transport.test.mjs tests/hml-ride-request.test.mjs tests/hml-passenger-invoke.test.mjs
+        run: bun test tests/hml-mobile-transport.test.mjs tests/hml-ride-request.test.mjs tests/hml-passenger-invoke.test.mjs tests/hml-regional-assets.test.mjs
       - name: Test original navigation recovery and approved map contracts
         run: node --experimental-strip-types --test src/lib/hml-navigation/*.test.mjs tests/hml-recovery-layout.test.mjs
       - name: TypeScript
