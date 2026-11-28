@@ -39,7 +39,15 @@ export function HmlRegionalSearch({ account, onFocus }: { account: string; onFoc
     try {
       const results = await assets.search(q, 10, current.signal);
       if (current.signal.aborted || controller.current !== current) return;
-      setRows(results);
+      // Collapse only the same named point at the same coordinates; distinct homonyms
+      // remain selectable. Never guess a municipality from a matching name.
+      const seen = new Set<string>();
+      setRows(results.filter(row => {
+        const key = [row.kind, row.label.toLocaleLowerCase("pt-BR"), row.city ?? "", row.neighborhood ?? "", row.lat.toFixed(6), row.lng.toFixed(6)].join("|");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }));
       setStatus("results");
     } catch {
       if (current.signal.aborted || controller.current !== current) return;
@@ -57,11 +65,11 @@ export function HmlRegionalSearch({ account, onFocus }: { account: string; onFoc
       {status === "loading" && <p role="status" className="text-sm">Buscando na base regional…</p>}
       {status === "error" && <p role="alert" className="text-sm text-[#A30D14]">Não foi possível consultar os endereços. Tente novamente.</p>}
       {status === "results" && rows.length === 0 && <p role="status" className="text-sm">Nenhum resultado encontrado na base de teste.</p>}
-      {rows.length > 0 && <ul className="max-h-56 divide-y divide-[#E2E4E8] overflow-y-auto rounded-xl border border-[#E2E4E8]">
+      {rows.length > 0 && <ul className="divide-y divide-[#E2E4E8] overflow-y-auto rounded-xl border border-[#E2E4E8]">
         {rows.map(row => <li key={row.osm_node_id}>
           <button type="button" onClick={() => onFocus(row)} className="flex w-full items-start gap-2 px-3 py-3 text-left hover:bg-[#F7F7F8]">
             <MapPin size={17} className="mt-0.5 shrink-0 text-[#E51B23]" />
-            <span className="min-w-0"><span className="block break-words text-sm font-semibold">{row.label}</span><span className="block text-xs text-[#666B73]">{[row.neighborhood, row.city].filter(Boolean).join(" · ") || "Município não identificado"}</span></span>
+            <span className="min-w-0"><span className="block break-words text-sm font-semibold">{row.label}</span><span className="block text-xs text-[#666B73]">{[row.kind === "address" ? "Endereço" : "Localidade", row.neighborhood, row.city].filter(Boolean).join(" · ")}{!row.city && <span className="block">Município não identificado · {row.lat.toFixed(4)}, {row.lng.toFixed(4)}</span>}</span></span>
           </button>
         </li>)}
       </ul>}
