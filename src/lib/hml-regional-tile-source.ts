@@ -5,7 +5,7 @@ import { type createHmlRegionalAssets } from "./hml-regional-assets";
 type Assets = ReturnType<typeof createHmlRegionalAssets>;
 type Bytes = Awaited<ReturnType<Assets["readRange"]>>;
 const cancelled = () => new Error("hml_regional_cancelled");
-type Job = { start: () => void; reject: () => void; signal?: AbortSignal; detach: () => void };
+type Job = { start: () => void; reject: () => void; signal: AbortSignal | undefined; detach: () => void };
 export function createRegionalTileSource(assets: Assets) {
   const lifetime = new AbortController();
   const queue: Job[] = [];
