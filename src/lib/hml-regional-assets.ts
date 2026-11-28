@@ -117,10 +117,10 @@ export function createHmlRegionalAssets({ origin, account, session, send = fetch
         const bytes = await readBounded(r, 65536, ensure);
         let data: unknown;
         try { data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); } catch { throw failure("invalid_hml_search_response"); }
-        if (!record(data) || data.source !== "OSM_PBF" || data.extract_sha256 !== REGIONAL_EXTRACT_SHA256 || data.candidate !== true || !Array.isArray(data.rows) || data.rows.length > limit) throw failure("invalid_hml_search_response");
-        return data.rows.map((v: unknown): RegionalPlace => {
-          if (!record(v) || !text(v.osm_node_id, 24) || !/^[0-9]+$/.test(v.osm_node_id) || !text(v.kind, 40) || !text(v.label, 300) || !nullableText(v.city, 200) || !nullableText(v.neighborhood, 200) || typeof v.lat !== "number" || !Number.isFinite(v.lat) || Math.abs(v.lat) > 90 || typeof v.lng !== "number" || !Number.isFinite(v.lng) || Math.abs(v.lng) > 180 || v.eligible_for_ride !== false) throw failure("invalid_hml_search_result");
-          return { osm_node_id: v.osm_node_id, kind: v.kind, label: v.label, city: v.city, neighborhood: v.neighborhood, lat: v.lat, lng: v.lng, eligible_for_ride: false };
+        if (!record(data) || data['source'] !== "OSM_PBF" || data['extract_sha256'] !== REGIONAL_EXTRACT_SHA256 || data['candidate'] !== true || !Array.isArray(data['rows']) || data['rows'].length > limit) throw failure("invalid_hml_search_response");
+        return data['rows'].map((v: unknown): RegionalPlace => {
+          if (!record(v) || !text(v['osm_node_id'], 24) || !/^[0-9]+$/.test(v['osm_node_id']) || !text(v['kind'], 40) || !text(v['label'], 300) || !nullableText(v['city'], 200) || !nullableText(v['neighborhood'], 200) || typeof v['lat'] !== "number" || !Number.isFinite(v['lat']) || Math.abs(v['lat']) > 90 || typeof v['lng'] !== "number" || !Number.isFinite(v['lng']) || Math.abs(v['lng']) > 180 || v['eligible_for_ride'] !== false) throw failure("invalid_hml_search_result");
+          return { osm_node_id: v['osm_node_id'], kind: v['kind'], label: v['label'], city: v['city'], neighborhood: v['neighborhood'], lat: v['lat'], lng: v['lng'], eligible_for_ride: false };
         });
       });
     },
