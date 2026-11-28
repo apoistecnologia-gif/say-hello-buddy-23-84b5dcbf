@@ -1,4 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { isHmlDispatch } from "@/lib/hml-dispatch-client";
+import { HmlApprovedWelcome } from "@/components/hml/HmlApprovedWelcome";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { AppBrand } from "@/components/app/AppBrand";
@@ -16,10 +18,12 @@ function EntryRedirect() {
   useEffect(() => {
     if (authState === "authenticated") {
       void navigate({ to: "/inicio", replace: true });
-    } else if (authState === "unauthenticated") {
+    } else if (authState === "unauthenticated" && !isHmlDispatch) {
       void navigate({ to: "/login", replace: true });
     }
   }, [authState, navigate]);
+
+  if (isHmlDispatch && authState === "unauthenticated") return <HmlApprovedWelcome onEnter={() => void navigate({ to: "/login" })} />;
 
   return (
     <PublicAuthShell contentClassName="items-center justify-center text-center">
