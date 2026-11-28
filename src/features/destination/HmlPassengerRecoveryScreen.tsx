@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { HmlRegionalMap } from "@/components/hml/HmlRegionalMap";
+import { HmlRegionalSearch } from "@/components/hml/HmlRegionalSearch";
+import type { RegionalPlace } from "@/lib/hml-regional-assets";
 import { AppBrand } from "@/components/app/AppBrand";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,11 +9,12 @@ import { HML_ORIGIN, uuid } from "@/lib/hml-mobile-transport";
 import { createHmlPassengerInvoke } from "@/lib/hml-passenger-invoke";
 import { mountDurablePassengerHost } from "@/lib/hml-navigation/durable-passenger-view.mjs";
 
-/** Recovery-only HML entry point. No map pack is approved yet; never substitute Google. */
+/** Read-only regional map and recovery HML entry point; no ride creation. */
 export function HmlPassengerRecoveryScreen() {
   const { user, signOut } = useAuth();
   const account = user?.id;
   const root = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState<RegionalPlace | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<"loading" | "mounted" | "error">("loading");
   const [tracking, setTracking] = useState(false);
@@ -19,6 +23,7 @@ export function HmlPassengerRecoveryScreen() {
     if (!node || !uuid(account)) { setState("error"); return; }
     const controller = new AbortController();
     let dispose: (() => void) | undefined;
+    setFocus(null);
     setState("loading");
     setTracking(false);
     const invoke = createHmlPassengerInvoke({
@@ -56,7 +61,12 @@ export function HmlPassengerRecoveryScreen() {
         {state === "loading" && <p role="status">Verificando sessão e corrida ativa…</p>}
         {state === "error" && <p role="alert">Não foi possível abrir a recuperação segura. Nenhuma nova corrida será criada.</p>}
         <div ref={root} className="[&_section]:space-y-3 [&_h2]:text-lg [&_h2]:font-bold [&_p]:text-sm [&_button]:my-1 [&_button]:min-h-12 [&_button]:w-full [&_button]:rounded-2xl [&_button]:border [&_button]:border-[#E2E4E8] [&_button]:bg-[#F7F7F8] [&_button]:px-4 [&_button]:font-semibold [&_button:disabled]:opacity-50" />
-        {tracking && <p role="status" className="text-sm text-[#666B73]">Corrida existente confirmada. O acompanhamento em mapa ainda não está habilitado nesta versão de teste.</p>}
+        {state === "mounted" && uuid(account) && <div key={account} className="space-y-3">
+          <HmlRegionalSearch account={account} onFocus={setFocus} />
+          <div className="h-[300px] overflow-hidden rounded-2xl border border-[#E2E4E8]"><HmlRegionalMap account={account} focus={focus} /></div>
+          {focus && <p className="break-words text-sm font-semibold text-[#111111]">Local consultado: {focus.label}</p>}
+        </div>}
+        {tracking && <p role="status" className="text-sm text-[#666B73]">Corrida existente confirmada. O acompanhamento em tempo real da corrida permanece bloqueado. O mapa regional é apenas para consulta.</p>}
         <button type="button" onClick={() => setAttempt(n => n + 1)} className="min-h-12 w-full rounded-2xl bg-[#E51B23] px-4 font-bold text-white">Atualizar recuperação</button>
         <button type="button" onClick={() => void signOut()} className="min-h-12 w-full rounded-2xl border border-[#E2E4E8] px-4 font-semibold">Sair da conta</button>
       </section>
