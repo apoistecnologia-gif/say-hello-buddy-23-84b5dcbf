@@ -1,7 +1,7 @@
-name: APOIS Passageiro - MapLibre regional candidate
+name: APOIS Passageiro - Official client visual restoration QA
 on:
   push:
-    branches: [hml/maplibre-regional-candidate-20261128]
+    branches: [hml/official-client-visual-restoration-20261128]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   compile:
-    if: github.ref == 'refs/heads/hml/maplibre-regional-candidate-20261128'
+    if: github.ref == 'refs/heads/hml/official-client-visual-restoration-20261128'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -37,6 +37,8 @@ jobs:
         run: bun test tests/hml-mobile-transport.test.mjs tests/hml-ride-request.test.mjs tests/hml-passenger-invoke.test.mjs tests/hml-regional-assets.test.mjs tests/hml-regional-tile-source.test.mjs
       - name: Test original navigation recovery and approved map contracts
         run: node --experimental-strip-types --test src/lib/hml-navigation/*.test.mjs tests/hml-recovery-layout.test.mjs
+      - name: Verify official presentation and protected recovery source
+        run: node --test tests/hml-official-client-visual.test.mjs
       - name: TypeScript
         run: bun run typecheck
       - name: Compile HML web bundle without actual credentials
@@ -54,6 +56,10 @@ jobs:
             exit 1
           fi
           grep -R -l -F 'apoisregional://' dist/assets >/dev/null
+          grep -R -l -F 'data-apois-client-welcome-v1' dist/assets >/dev/null
+          grep -R -l -F 'data-apois-client-login-stable-v2' dist/assets >/dev/null
+          grep -R -l -F 'data-apois-reference-home-v2' dist/assets >/dev/null
+          echo APOIS_OFFICIAL_CLIENT_VISUAL_BUNDLE_OK
           echo APOIS_REGIONAL_MAP_BUNDLE_OK
           echo APOIS_HML_WEB_ORIGIN_CHECK_OK
       - name: Capacitor sync and native configuration checks
@@ -77,6 +83,16 @@ jobs:
           aapt=$(find "${ANDROID_HOME:?}/build-tools" -name aapt -type f | sort -V | tail -1)
           test -x "$aapt"
           "$aapt" dump badging "$apk" | grep -F "package: name='com.apois.passageiro.hml'"
+          "$aapt" dump badging "$apk" | grep -F "versionCode='2' versionName='1.0.11-corridas-hml.2'"
+          "$aapt" dump badging "$apk" | grep -F "application-label:'APOIS Cliente HML'"
+          test -s android/app/src/main/res/drawable-nodpi/apois_brand_logo.png
+          python3 - <<'PY'
+          import pathlib,base64,zipfile
+          expected=base64.b64decode(pathlib.Path('android/app/apois-client-official-logo.b64').read_text())
+          assert pathlib.Path('android/app/src/main/res/drawable-nodpi/apois_brand_logo.png').read_bytes()==expected
+          with zipfile.ZipFile('android/app/build/outputs/apk/debug/app-debug.apk') as z:
+              assert any(name.startswith('res/') and name.endswith('.png') and z.read(name)==expected for name in z.namelist()), 'exact native logo bytes missing from APK'
+          PY
           "${aapt%/*}/apksigner" verify "$apk"
           echo APOIS_HML_ANDROID_COMPILE_ONLY_OK
       # Deliberately no artifact upload: this build uses a synthetic, unusable key.
