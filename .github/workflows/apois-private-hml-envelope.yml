@@ -1,0 +1,129 @@
+name: APOIS passageiro HML encrypted private delivery
+on:
+  push:
+    branches: [hml/maplibre-regional-candidate-20261128]
+    paths:
+      - '.github/workflows/apois-private-hml-envelope.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apois-hml-encrypted-apk-passageiro
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.repository == 'apoistecnologia-gif/say-hello-buddy-23-84b5dcbf' && github.ref == 'refs/heads/hml/maplibre-regional-candidate-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APOIS_HML_GATEWAY_ORIGIN: https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com
+      APOIS_HML_PUBLIC_KEY: sb_publishable_APOIS_HML_MOBILE_V1
+      VITE_ENABLE_NATIVE_PUSH: 'false'
+      SOURCE: 42e32c4c38b21aed8a9a2bbc6c6257bc02ccbf50
+      PACKAGE: com.apois.passageiro.hml
+      ROLE: passageiro
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 42e32c4c38b21aed8a9a2bbc6c6257bc02ccbf50
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - name: Verify approved source and run locked tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          bun install --frozen-lockfile
+          git diff --exit-code -- bun.lock package.json
+          bun test tests/hml-mobile-transport.test.mjs tests/hml-ride-request.test.mjs tests/hml-passenger-invoke.test.mjs tests/hml-regional-assets.test.mjs tests/hml-regional-tile-source.test.mjs
+          node --experimental-strip-types --test src/lib/hml-navigation/*.test.mjs tests/hml-recovery-layout.test.mjs
+          bun run typecheck
+      - name: Build regional map and native HML bundle
+        run: |
+          set -euo pipefail
+          bun run build:capacitor
+          bun run cap:sync
+          web=dist
+          test -s "$web/index.html"
+          grep -R -l -F "$APOIS_HML_GATEWAY_ORIGIN" "$web/assets" >/dev/null
+          grep -R -l -F "$APOIS_HML_PUBLIC_KEY" "$web/assets" >/dev/null
+          grep -R -l -F 'apoisregional://' "$web/assets" >/dev/null
+          grep -R -l -F 'data-apois-hml-official-brand' "$web/assets" >/dev/null
+          ! grep -R -l -F 'vqtucstyduxrqjgyigfk.supabase.co' "$web/assets"
+          ! grep -R -l -F 'sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE' "$web/assets"
+          echo HML_REGIONAL_BUNDLE_VERIFIED
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile Android debug APK
+        working-directory: android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Verify APK and encrypt for private recipient before upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          cat > "$tmp/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEOTCCAqGgAwIBAgIUSTyvWrP/k0f/jfzcbiGLm+kqp1YwDQYJKoZIhvcNAQEL
+          BQAwLDEqMCgGA1UEAwwhQVBPSVMgcHJpdmF0ZSBITUwgQVBLIHRyYW5zZmVyIHYx
+          MB4XDTI2MTEyODE4NDcyN1oXDTI3MDIyNjE4NDcyN1owLDEqMCgGA1UEAwwhQVBP
+          SVMgcHJpdmF0ZSBITUwgQVBLIHRyYW5zZmVyIHYxMIIBojANBgkqhkiG9w0BAQEF
+          AAOCAY8AMIIBigKCAYEApGmvWSk16GS0eaiDP+BFlTEUolnp78uVIAb3S8BfJ0PG
+          NnYLGt/Afd2yQPgYLUnWbTeKOpbCIMuuzWkBW8/298tPgywmwQNTZqmhc9Wwha5R
+          KCnvfuG5t1rcYmqdVRklvWIyvl8NQqL8eW82RK6Qe/WjGOP9pnzz6ifE53eIXgB6
+          y1XD07z5oCHQqMtDHreih+huzpOC3r7/PyopTFjD9HPhaTgKv7CBb0anwyVAiS0C
+          Fk94kfAXo9pQ1Un+mOER3zs8STKwy3gKo+IS+wGiE5ekJk9eSGVIqhsQPZtU+NOi
+          UbMHDFVa52T3pFEESwUVdLXa4N43gs7LrseqPK7DdGSuo+CbAbEW71KYurFs28Vd
+          GLZ5U/9XSQfzEo4XTiCJ+xPgxN6ZwaucflISxcVoGD1V35L/CSLPXAkTzMy/32ED
+          P9RjHGWdTRYSPp0Q1aDAQLW9ivDPe2rl9r32JFKCr89xYasKJwnCCHy5KKzq4+HV
+          Tq8FSxcj2rQR6zNe9XyjAgMBAAGjUzBRMB0GA1UdDgQWBBT3RVJkGFuVKTtRMowu
+          6VmbwCiGeDAfBgNVHSMEGDAWgBT3RVJkGFuVKTtRMowu6VmbwCiGeDAPBgNVHRMB
+          Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBPPOpX4Wsos/iB7WRKrvVaHY49
+          3Kugd6ZpqCPgABn0LG7HdYpllIiK5Hzxe6524c6KIJ05jL61siVEuzDPsRldBnaR
+          GHncMYyLwmvZ7c28AtrnBypqZhjzrswNW+ySzbiI2klHe7qRUxl1a0Fj9beu9o3x
+          YVx3Dm2e5qiLTiF39s7ZMnCZMCQ6px5AYcEBLyTgkNSbIFn1eJUVbnahayuIRP0v
+          i18PLuy3PiuYeHX+PJ8guprZiL5heLeYGz2fBl3VDewRdpxpZpblPuBloUbBH53T
+          ko5EQcVEpj5yiQ2vFq7XUK+fGMxxAOu2D0B1VSM+vMy+hV7pYmmjWXbikpoR8Iva
+          Rj1eAp5MelzH/4EXt3VElfE6zdJ3yYDyb8hcsjtZcE909B5f/9Fpvd249ZeXwqma
+          yUtgPzai1KBGjQ9wE88PdTqPjEZUZU8kmtaheuj5qWqE/agKDzMKLlr/6nJBluOM
+          97ZH1r5ZhE525VDTI65des5V5PnnksIFCsacyfA=
+          -----END CERTIFICATE-----
+          PEM
+          test "$(openssl x509 -in "$tmp/recipient.pem" -noout -fingerprint -sha256)" = 'sha256 Fingerprint=12:55:5F:63:55:CA:2A:36:C4:C1:8B:B2:7F:47:B2:56:CE:79:86:43:EF:84:EB:A3:4C:DC:42:E0:2B:73:EB:1A'
+          openssl x509 -in "$tmp/recipient.pem" -checkend 0 -noout
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          aapt=$(find "${ANDROID_HOME:?}/build-tools" -name aapt -type f | sort -V | tail -1)
+          test -x "$aapt"
+          "$aapt" dump badging "$apk" | grep -F "package: name='$PACKAGE'"
+          "${aapt%/*}/apksigner" verify "$apk"
+          mkdir "$tmp/plain"
+          name="APOIS-$ROLE-HML-debug.apk"
+          cp "$apk" "$tmp/plain/$name"
+          (cd "$tmp/plain"; sha256sum "$name" > SHA256SUMS)
+          printf 'SOURCE=%s\nPACKAGE=%s\nHML_ONLY=true\nREGIONAL_SERVER_AUTHENTICATED_READ_VERIFIED=true\nDEVICE_RENDER_AND_FULL_RIDE_NOT_YET_VERIFIED=true\n' "$SOURCE" "$PACKAGE" > "$tmp/plain/TEST-SCOPE.txt"
+          (cd "$tmp/plain"; tar -cf "$tmp/package.tar" "$name" SHA256SUMS TEST-SCOPE.txt)
+          mkdir -p "$RUNNER_TEMP/apois-encrypted"
+          out="$RUNNER_TEMP/apois-encrypted/$ROLE.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$out" "$tmp/recipient.pem"
+          test -s "$out"
+          sha256sum "$out"
+          echo HML_ENCRYPTED_APK_READY
+      - name: Upload ciphertext only — no plaintext APK in public repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: apois-passageiro-hml-encrypted
+          path: ${{ runner.temp }}/apois-encrypted/passageiro.cms
+          if-no-files-found: error
+          retention-days: 2
