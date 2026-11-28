@@ -1,7 +1,7 @@
-name: APOIS Passageiro - HML compile preflight
+name: APOIS Passageiro - MapLibre regional candidate
 on:
   push:
-    branches: [hml/openshift-mobile-20261127]
+    branches: [hml/maplibre-regional-candidate-20261128]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    if: github.ref == 'refs/heads/hml/openshift-mobile-20261127'
+    if: github.ref == 'refs/heads/hml/maplibre-regional-candidate-20261128'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -28,11 +28,25 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.0'
-      - name: Install locked dependencies
+      - name: Resolve new exact map dependencies for candidate lock review
+        run: |
+          set -euo pipefail
+          bun install --lockfile-only --ignore-scripts
+          test -s bun.lock
+          git diff --stat -- bun.lock
+          git diff -- bun.lock
+      - name: Install resolved candidate lock
         id: dependencies
         run: bun install --frozen-lockfile
+      - name: Record candidate lockfile for review (no credentials or APK)
+        uses: actions/upload-artifact@v4
+        with:
+          name: regional-map-dependency-lock
+          path: bun.lock
+          retention-days: 7
+          if-no-files-found: error
       - name: Test isolated HML transport
-        run: bun test tests/hml-mobile-transport.test.mjs tests/hml-ride-request.test.mjs tests/hml-passenger-invoke.test.mjs tests/hml-regional-assets.test.mjs
+        run: bun test tests/hml-mobile-transport.test.mjs tests/hml-ride-request.test.mjs tests/hml-passenger-invoke.test.mjs tests/hml-regional-assets.test.mjs tests/hml-regional-tile-source.test.mjs
       - name: Test original navigation recovery and approved map contracts
         run: node --experimental-strip-types --test src/lib/hml-navigation/*.test.mjs tests/hml-recovery-layout.test.mjs
       - name: TypeScript
@@ -51,6 +65,8 @@ jobs:
             echo 'Production origin found in HML bundle; distribution blocked.'
             exit 1
           fi
+          grep -R -l -F 'apoisregional://' dist/assets >/dev/null
+          echo APOIS_REGIONAL_MAP_BUNDLE_OK
           echo APOIS_HML_WEB_ORIGIN_CHECK_OK
       - name: Capacitor sync and native configuration checks
         if: always() && steps.bundle.outcome == 'success'
