@@ -9,9 +9,9 @@ if (localPropertiesFile.exists()) {
 }
 
 def googleMapsApiKey = localProperties.getProperty('GOOGLE_MAPS_API_KEY') ?: "MISSING_KEY"
-def apoisBrandSource = rootProject.file('../src/assets/logo.jpg')
+def apoisBrandSource = file('apois-client-official-logo.b64')
 def apoisBrandTargetDir = file('src/main/res/drawable-nodpi')
-def apoisBrandTarget = new File(apoisBrandTargetDir, 'apois_brand_logo.jpg')
+def apoisBrandTarget = new File(apoisBrandTargetDir, 'apois_brand_logo.png')
 
 tasks.register('prepareApoisBranding') {
     inputs.file(apoisBrandSource)
@@ -19,15 +19,15 @@ tasks.register('prepareApoisBranding') {
 
     doLast {
         if (!apoisBrandSource.exists()) {
-            throw new GradleException("Logo oficial da APOIS não encontrada em src/assets/logo.jpg")
+            throw new GradleException("Logo oficial da APOIS não encontrada em apois-client-official-logo.b64")
         }
 
         apoisBrandTargetDir.mkdirs()
-        copy {
-            from apoisBrandSource
-            into apoisBrandTargetDir
-            rename { 'apois_brand_logo.jpg' }
+        def bytes = java.util.Base64.getDecoder().decode(apoisBrandSource.text.trim())
+        if (bytes.length < 4096 || bytes[0] != (byte) 0x89 || bytes[1] != (byte) 0x50 || bytes[2] != (byte) 0x4e || bytes[3] != (byte) 0x47) {
+            throw new GradleException("Arte oficial APOIS não é PNG")
         }
+        apoisBrandTarget.bytes = bytes
     }
 }
 
@@ -38,8 +38,8 @@ android {
         applicationId "com.apois.passageiro"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.0.11-corridas-hml.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         manifestPlaceholders = [GOOGLE_MAPS_API_KEY: googleMapsApiKey]
@@ -53,7 +53,6 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix ".hml"
-            versionNameSuffix "-hml"
         }
         release {
             minifyEnabled false
