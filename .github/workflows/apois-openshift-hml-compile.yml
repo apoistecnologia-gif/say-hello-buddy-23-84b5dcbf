@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: apois-hml-compile-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   compile:
     if: github.ref == 'refs/heads/hml/maplibre-regional-candidate-20261128'
@@ -28,23 +28,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.0'
-      - name: Resolve new exact map dependencies for candidate lock review
-        run: |
-          set -euo pipefail
-          bun install --lockfile-only --ignore-scripts
-          test -s bun.lock
-          git diff --stat -- bun.lock
-          git diff -- bun.lock
-      - name: Install resolved candidate lock
+      - name: Install committed locked dependencies
         id: dependencies
-        run: bun install --frozen-lockfile
-      - name: Record candidate lockfile for review (no credentials or APK)
-        uses: actions/upload-artifact@v4
-        with:
-          name: regional-map-dependency-lock
-          path: bun.lock
-          retention-days: 7
-          if-no-files-found: error
+        run: |
+          bun install --frozen-lockfile
+          git diff --exit-code -- bun.lock package.json
       - name: Test isolated HML transport
         run: bun test tests/hml-mobile-transport.test.mjs tests/hml-ride-request.test.mjs tests/hml-passenger-invoke.test.mjs tests/hml-regional-assets.test.mjs tests/hml-regional-tile-source.test.mjs
       - name: Test original navigation recovery and approved map contracts
