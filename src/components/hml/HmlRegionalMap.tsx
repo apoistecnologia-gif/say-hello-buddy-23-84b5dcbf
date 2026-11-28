@@ -41,11 +41,13 @@ const style: StyleSpecification = {
 
 /** Read-only regional map. No Google fallback, no quotes, no request creation.
  * The map is deliberately destroyed with the authenticated account lifecycle. */
-export function HmlRegionalMap({ account, position, focus }: { account: string; position?: Point | null; focus?: Point | null }) {
+export function HmlRegionalMap({ account, position, focus, recenterKey = 0 }: { account: string; position?: Point | null; focus?: Point | null; recenterKey?: number }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LibreMap | null>(null);
   const markerRef = useRef<LibreMarker | null>(null);
   const selectionRef = useRef<LibreMarker | null>(null);
+  const centeredRef = useRef(false);
+  const recenterRef = useRef(recenterKey);
   const posRef = useRef(position);
   const focusRef = useRef(focus);
   posRef.current = position;
@@ -75,6 +77,7 @@ export function HmlRegionalMap({ account, position, focus }: { account: string; 
       mapRef.current = null;
       disposeProtocol?.(); disposeProtocol = undefined;
     };
+    centeredRef.current = false;
     setStatus("loading");
     void (async () => {
       const [{ default: ml }, { PMTiles }] = await Promise.all([import("maplibre-gl"), import("pmtiles")]);
@@ -86,6 +89,9 @@ export function HmlRegionalMap({ account, position, focus }: { account: string; 
       if (header.tileType !== 1 || header.minZoom !== 6 || header.maxZoom !== 15) throw new Error("hml_regional_archive_contract");
       if (activeOwner) throw new Error("hml_map_already_mounted");
       activeOwner = owner;
+      disposeProtocol = () => {
+        if (activeOwner === owner) { ml.removeProtocol(PROTOCOL); activeOwner = undefined; }
+      };
       ml.addProtocol(PROTOCOL, async (params, abort) => {
         const match = /^apoisregional:\/\/archive\/(\d{1,2})\/(\d{1,5})\/(\d{1,5})$/.exec(params.url);
         if (stopped || activeOwner !== owner || !match) throw new Error("hml_regional_tile_denied");
@@ -95,9 +101,6 @@ export function HmlRegionalMap({ account, position, focus }: { account: string; 
         if (stopped || activeOwner !== owner || abort.signal.aborted) throw new Error("hml_regional_cancelled");
         return { data: tile?.data ?? new ArrayBuffer(0) };
       });
-      disposeProtocol = () => {
-        if (activeOwner === owner) { ml.removeProtocol(PROTOCOL); activeOwner = undefined; }
-      };
       const initial = valid(focusRef.current) ? focusRef.current : valid(posRef.current) ? posRef.current : null;
       map = new ml.Map({
         container: host, style, center: initial ? [initial.lng, initial.lat] : DEFAULT_CENTER,
@@ -129,7 +132,12 @@ export function HmlRegionalMap({ account, position, focus }: { account: string; 
     if (!map || !marker || status !== "ready") return;
     if (!valid(position)) { marker.remove(); return; }
     marker.setLngLat([position.lng, position.lat]).addTo(map);
-  }, [position?.lat, position?.lng, status]);
+    if ((!centeredRef.current && !valid(focusRef.current)) || recenterRef.current !== recenterKey) {
+      map.jumpTo({ center: [position.lng, position.lat], zoom: 15 });
+      centeredRef.current = true;
+      recenterRef.current = recenterKey;
+    }
+  }, [position?.lat, position?.lng, status, recenterKey]);
 
   useEffect(() => {
     const map = mapRef.current, marker = selectionRef.current;
