@@ -16,7 +16,7 @@ function json(body: unknown, status = 200, req?: Request): Response {
 
 type Point = { lat: number; lng: number };
 type RequestBody = {
-  action?: "create" | "redispatch";
+  action?: "create" | "redispatch" | "recover" | "close_pending";
   ride_id?: string;
   request_key?: string;
   origin: Point;
@@ -449,6 +449,53 @@ async function handleRequest(req: Request): Promise<Response> {
     const userId = String(passengerRow.id);
 
     const body = (await req.json()) as RequestBody;
+    // BHO942: pending-attempt recovery for the signed passenger flow.
+    // recover/close_pending never create a ride; they only report the
+    // server state for this passenger + request_key, so the client can
+    // safely release its local pending key without duplicating a request.
+    if (body.action === "recover" || body.action === "close_pending") {
+      const key = String(body.request_key ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key)) {
+        return json({ error: "invalid_request_key" }, 422);
+      }
+      const { data: pendingRide, error: pendingError } = await admin
+        .from("rides")
+        .select("id,status,estimated_price")
+        .eq("passenger_id", userId)
+        .eq("request_key", key)
+        .maybeSingle();
+      if (pendingError) {
+        return json({ error: "pending_lookup_failed", detail: pendingError.message }, 500);
+      }
+      if (!pendingRide) {
+        // No ride was committed for this key. recover stays unresolved so
+        // the passenger explicitly confirms closing; close_pending then
+        // confirms the attempt is closed and a new request may proceed.
+        return json({
+          ok: true,
+          request_key: key,
+          state: body.action === "close_pending" ? "closed" : "unresolved",
+        });
+      }
+      const terminal = ["finalizada", "cancelada_passageiro", "cancelada_motorista"].includes(
+        String(pendingRide.status),
+      );
+      if (terminal) {
+        return json({ ok: true, request_key: key, state: "closed", status: pendingRide.status });
+      }
+      const cents = Math.round(Number(pendingRide.estimated_price ?? 0) * 100);
+      if (!Number.isSafeInteger(cents) || cents <= 0) {
+        return json({ ok: true, request_key: key, state: "unresolved", status: pendingRide.status });
+      }
+      return json({
+        ok: true,
+        request_key: key,
+        state: "committed",
+        rideId: pendingRide.id,
+        cents,
+        status: pendingRide.status,
+      });
+    }
     if (body.action === "redispatch") {
       const rideId = String(body.ride_id ?? "");
       if (
@@ -599,6 +646,8 @@ async function handleRequest(req: Request): Promise<Response> {
       return json({
         ok: true,
         reused: true,
+        request_key: requestKey,
+        fare_amount_cents: Math.round(Number(existingByKey.estimated_price ?? 0) * 100),
         rideId: existingByKey.id,
         status: existingByKey.status,
         scheduled_for: existingByKey.scheduled_for,
@@ -635,6 +684,8 @@ async function handleRequest(req: Request): Promise<Response> {
         return json({
           ok: true,
           reused: true,
+          request_key: requestKey,
+          fare_amount_cents: Math.round(Number(activeRide.estimated_price ?? 0) * 100),
           rideId: activeRide.id,
           status: activeRide.status,
           scheduled_for: activeRide.scheduled_for ?? null,
@@ -743,6 +794,8 @@ async function handleRequest(req: Request): Promise<Response> {
         return json({
           ok: true,
           reused: true,
+          request_key: requestKey,
+          fare_amount_cents: Math.round(Number(duplicate.estimated_price ?? 0) * 100),
           rideId: duplicate.id,
           status: duplicate.status,
           scheduled_for: duplicate.scheduled_for,
@@ -769,6 +822,8 @@ async function handleRequest(req: Request): Promise<Response> {
         return json({
           ok: true,
           reused: true,
+          request_key: requestKey,
+          fare_amount_cents: Math.round(Number(activeAfterConflict.estimated_price ?? 0) * 100),
           rideId: activeAfterConflict.id,
           status: activeAfterConflict.status,
           scheduled_for: activeAfterConflict.scheduled_for ?? null,
@@ -796,6 +851,8 @@ async function handleRequest(req: Request): Promise<Response> {
 
     return json({
       ok: true,
+      request_key: requestKey,
+      fare_amount_cents: Math.round(Number(estimatedPrice ?? 0) * 100),
       rideId: ride.id,
       candidates: candidateIds.length,
       scheduled_for: scheduledFor,
