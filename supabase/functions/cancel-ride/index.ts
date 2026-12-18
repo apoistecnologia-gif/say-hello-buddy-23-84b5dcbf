@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
       status: "cancelada_passageiro",
       cancellation_fee: fee,
       message: fee > 0
-        ? `Corrida cancelada. Foi aplicada uma taxa de R$ ${fee.toFixed(2).replace(".", ")}.`
+        ? `Corrida cancelada. Foi aplicada uma taxa de R$ ${fee.toFixed(2).replace(".", ",")}.`
         : "Corrida cancelada sem taxa.",
     }, 200, req);
   } catch (error) {
