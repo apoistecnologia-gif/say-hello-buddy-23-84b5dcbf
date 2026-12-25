@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-25T18:12:00.199Z",
+  "updated_by": "codex",
+  "bho_ref": "BHO1243",
+  "summary": "Proteção anti-regressão candidata; BHO1242 rejeitada em aparelho. SHA aponta para o checkpoint de trabalho, não aprovação de APK.",
+  "status": "candidate_guardrails",
+  "hml_release_status": "blocked_pending_recomposition_and_physical_validation",
+  "locked_rules": {
+    "payment_active": "dinheiro",
+    "active_ufs": [
+      "PE"
+    ],
+    "categories": [
+      "carros",
+      "motos",
+      "envios"
+    ],
+    "official_packages": [
+      "br.com.apois.app",
+      "br.com.apois.parceiro"
+    ],
+    "hml_project": "apois-corridas-hml",
+    "hml_auth_origin": "https://cartografia-hml.apoisbrasil.com.br",
+    "forbidden_host": "vqtucstyduxrqjgyigfk.supabase.co"
+  },
+  "repos": {
+    "say-hello-buddy-23-84b5dcbf": {
+      "branch": "codex/bho965-cancel-text-hml-20261218",
+      "sha": "4f84829864cd9694c1a412fb9d412adddacd808a",
+      "ui_marker": [
+        "data-apois-client-login-stable-v2",
+        "data-apois-tabs89",
+        "data-apois-profile89",
+        "data-apois-payments89",
+        "data-apois-recovery90"
+      ],
+      "last_green_qa_run": null
+    }
+  },
+  "composition": {
+    "passenger": {
+      "recipe_sha": "a81bd0e1f8ece66abdec72c1d6dbfc4ab688b2f5",
+      "source_sha": "7b047f75a1a919a5336c0df6e0d60b14b02f2618",
+      "ui_marker": [
+        "data-apois-client-login-stable-v2",
+        "data-apois-tabs89",
+        "data-apois-profile89",
+        "data-apois-payments89",
+        "data-apois-recovery90"
+      ],
+      "forbidden_ui": [
+        "Minha Carteira",
+        "Saldo da carteira",
+        "Carteira APOIS",
+        "Regularize sua carteira"
+      ],
+      "last_distributed_code": 12317,
+      "qaVersionCode": 12,
+      "minimumExclusiveGuard": 12135,
+      "official_package": "br.com.apois.app",
+      "hml_package": "br.com.apois.app.hml"
+    },
+    "driver": {
+      "recipe_sha": "89df4f89414afa9d9de8219d54b968e022e21b3b",
+      "source_sha": "9fc171050d8b5703540c49d19a8f1e9f5162775f",
+      "ui_marker": [
+        "data-apois-driver-menu93",
+        "data-driver-today93",
+        "data-driver-logout93"
+      ],
+      "forbidden_ui": [
+        "Trocar perfil de parceiro"
+      ],
+      "last_distributed_code": 14052,
+      "qaVersionCode": 335,
+      "minimumExclusiveGuard": 14011,
+      "official_package": "br.com.apois.parceiro",
+      "hml_package": "br.com.apois.parceiro.hml"
+    }
+  },
+  "metadata_policy": "SHA aponta para o commit funcional anterior ao commit de metadados; atualizar em commit separado após QA. Não promover por mera compilação.",
+  "full_gate": {
+    "required": [
+      "verified_composed_bundles",
+      "authenticated_ride_contract",
+      "two_role_browser_journey",
+      "native_startup_and_icons",
+      "fcm_real_device"
+    ],
+    "evidence": null
+  },
+  "mirror_only": true,
+  "canonical": "apoistecnologia-gif/apois-build-center:CURRENT_BASELINE.json"
+}
