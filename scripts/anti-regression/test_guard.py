@@ -24,6 +24,13 @@ class GuardTests(unittest.TestCase):
         self.assertFalse(scope_issues(["src/components/Map.tsx","src/routes/login.tsx"],["apois-scope-approved"]))
         self.assertFalse(scope_issues(["src/routes/login.tsx"]))
 
+    def test_policy_declares_forbidden_host_without_triggering_scan(self):
+        code=json.dumps(DATA)
+        self.assertFalse(hygiene_issues("+++ b/CURRENT_BASELINE.json\n@@ -0,0 +1 @@\n+"+code,lambda _:code))
+        self.assertEqual(DATA["locked_rules"]["payment_active"],"dinheiro")
+        self.assertEqual(DATA["locked_rules"]["active_ufs"],["PE"])
+        self.assertEqual(DATA["locked_rules"]["categories"],["carros","motos","envios"])
+
     def test_new_only(self):
         s="const old = db.select('*');\nconst ok=1;\nconst broken = fetch(url);\n"
         diff="+++ b/src/api.ts\n@@ -1,2 +1,3 @@\n+const broken = fetch(url);\n"

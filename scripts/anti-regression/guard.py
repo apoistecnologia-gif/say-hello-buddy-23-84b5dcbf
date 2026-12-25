@@ -37,7 +37,7 @@ CODE = re.compile(r"\.(?:[cm]?[jt]sx?|ts|py|sql|go|java|kt|sh)$", re.I)
 HOT = re.compile(r"(^|/)(src|supabase/functions|functions|dispatch-lab|gateway|api|routes|server|edge)(/|$)", re.I)
 LEGACY_HOST = "vqtucstyduxrqjgyigfk" + ".supabase.co"
 def operational(path):
-    return bool(CODE.search(path) or path.endswith((".json", ".yml", ".yaml", ".html"))) and not re.search(r"(^|/)(tests?|fixtures?|docs?|anti-regression)(/|$)|(?:\.test|\.spec)\.", path, re.I)
+    return path != "CURRENT_BASELINE.json" and bool(CODE.search(path) or path.endswith((".json", ".yml", ".yaml", ".html"))) and not re.search(r"(^|/)(tests?|fixtures?|docs?|anti-regression)(/|$)|(?:\.test|\.spec)\.", path, re.I)
 
 def scope_issues(paths, labels=()):
     issues = []
